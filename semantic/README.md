@@ -13,7 +13,6 @@ Nginx exposes /sparql through Ontop and forwards /data/ to the existing Rust web
 | ontop.properties.example | Connection example. Copy to the ignored ontop.properties and fill it manually. |
 | facts.ttl | Versioned deployment/dataset/software/persona metadata template. Identity values are substituted at startup. |
 | semantic-rendered volume | Final mapping.ttl and facts.ttl, mounted read-only by Ontop. |
-| ../honeypotOntology/ontology | Original ontology modules mounted separately; their imports are preserved. |
 | cache/honeystuff.ttl | Cached entry point acquired from the published honeystuff 0.1.0 version IRI. |
 | cache/catalog.xml | Self-contained offline resolution of honeystuff and all transitive imports. |
 | cache/manifest.json | Acquisition provenance and checksums for every document in the import closure. |
@@ -25,13 +24,13 @@ Nginx exposes /sparql through Ontop and forwards /data/ to the existing Rust web
 
 The [honeystuff ontology](https://w3id.org/honeystuff/) is the source of class/property definitions and named authentication outcomes. Its four vocabulary namespaces are `https://w3id.org/honeystuff/infrastructure/`, `https://w3id.org/honeystuff/interaction/`, `https://w3id.org/honeystuff/evidence/`, and `https://w3id.org/honeystuff/enrichment/`. The mapping refers to those terms. The facts file contains only installation-specific assertions, including the known software components and presented persona; it does not repeat AuthenticationAccepted or AuthenticationRejected declarations.
 
-Queries must use these published vocabulary IRIs. Deployment/source UUIDs and `/data/` instance IRIs retain their identities; UCO and PROV-O namespaces are unchanged. Dependency preparation acquires the published release without a checkout. Compose currently still opens the entry point from the sibling `honeypotOntology` mount; switching it to `cache/honeystuff.ttl` is a separate configuration change.
+Queries must use these published vocabulary IRIs. Deployment/source UUIDs and `/data/` instance IRIs retain their identities; UCO and PROV-O namespaces are unchanged. Dependency preparation acquires the published release without a checkout. Both production Compose and the isolated endpoint fixture open the cached entry point at `/opt/ontop/cache/honeystuff.ttl` and resolve its imports through `/opt/ontop/cache/catalog.xml`.
 
 UCO and PROV-O are loaded through the ontology's versioned imports. The mapping preserves observation information, source records, and session context as distinct resources. Evidential support does not automatically assert a PROV derivation or a UCO action status.
 
 ## One-time configuration
 
-Run these commands from the honey directory. Keep the ontology repository available as its sibling honeypotOntology.
+Run these commands from the honey directory. No sibling ontology checkout is required to run the stack. The current offline contract test still reads that checkout; adapting it to the prepared cache is a separate test change.
 
     python3 -m venv semantic/.venv
     semantic/.venv/bin/python -m pip install -r semantic/requirements.txt
@@ -105,13 +104,13 @@ Offline verification makes no HTTP requests and changes no files. It checks ever
 
 The output includes `cache/honeystuff.ttl`, individually cached imports, a self-contained `cache/catalog.xml`, and `cache/manifest.json`. Catalog entries cover ontology and version IRIs and use only paths within the cache, with no chained sibling catalog. The utility does not merge ontologies, remove imports, define instances, write SQL, or generate R2RML. It publishes the manifest and catalog only after the full closure passes validation. A failed acquisition can leave reusable document files; rerun preparation after resolving the failure.
 
-The old `--ontology-dir` option is removed. To prepare a fresh cache independently, use `--cache /path/to/new-cache` and then verify that directory with the same option plus `--offline`. Older caches lacking redirect provenance use an incompatible metadata format; prepare a fresh directory and preserve the old cache for rollback. Do not replace files used by a running Ontop instance. The current Compose configuration still opens the sibling checkout's `honeypot.ttl`; the new catalog already resolves imports to the published cached release.
+The old `--ontology-dir` option is removed. To prepare a fresh cache independently, use `--cache /path/to/new-cache` and then verify that directory with the same option plus `--offline`. Older caches lacking redirect provenance use an incompatible metadata format; prepare a fresh directory and preserve the old cache for rollback. Do not replace files used by a running Ontop instance. Compose mounts `semantic/cache/` at `/opt/ontop/cache` read-only and refuses to create a missing cache directory. Complete dependency preparation before starting Ontop. It uses the cached entry point and catalog without downloads at startup or during queries.
 
 Run the acquisition tests without internet access:
 
     python3 -m unittest discover -s semantic/tests -p test_dependencies.py -v
 
-Ontop mounts the ontology, cache, rendered mapping/facts, and properties read-only. It loads configuration at startup. Semantic rule changes are made in the templates; changing the source schema or ontology does not automatically adapt those rules. Dependency acquisition and ontology handling remain separate from identity substitution.
+Ontop mounts the ontology cache, rendered mapping/facts, and properties read-only. It loads configuration at startup. Semantic rule changes are made in the templates; changing the source schema or ontology does not automatically adapt those rules. Dependency acquisition and ontology handling remain separate from identity substitution.
 
 Ontop provides OWL 2 QL inference, not complete OWL 2 DL reasoning. Imported constructs outside its supported profile may be logged as unsupported. Validation using shapes is reserved for a future project iteration; no shape engine or shape tests are included here.
 

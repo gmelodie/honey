@@ -94,7 +94,7 @@ services:
     command:
       - --port=8380
       - --mapping=/opt/ontop/input/mapping.ttl
-      - --ontology=/opt/ontop/ontology/honeypot.ttl
+      - --ontology=/opt/ontop/cache/honeystuff.ttl
       - --xml-catalog=/opt/ontop/cache/catalog.xml
       - --facts=/opt/ontop/input/facts.ttl
       - --properties=/opt/ontop/config/ontop.properties
@@ -107,7 +107,6 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      - ../honeypotOntology/ontology:/opt/ontop/ontology:ro
       - type: bind
         source: ./semantic/cache
         target: /opt/ontop/cache

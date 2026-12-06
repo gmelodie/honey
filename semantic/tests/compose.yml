@@ -50,14 +50,18 @@ services:
     volumes:
       - rendered:/opt/ontop/input:ro
       - ./ontop.properties:/opt/ontop/config/ontop.properties:ro
-      - ../../../honeypotOntology/ontology:/opt/ontop/ontology:ro
-      - ../cache:/opt/ontop/cache:ro
+      - type: bind
+        source: ../cache
+        target: /opt/ontop/cache
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
       - "127.0.0.1:18443:443"
     command:
       - --port=8380
       - --mapping=/opt/ontop/input/mapping.ttl
-      - --ontology=/opt/ontop/ontology/honeypot.ttl
+      - --ontology=/opt/ontop/cache/honeystuff.ttl
       - --xml-catalog=/opt/ontop/cache/catalog.xml
       - --facts=/opt/ontop/input/facts.ttl
       - --properties=/opt/ontop/config/ontop.properties

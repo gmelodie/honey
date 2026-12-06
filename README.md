@@ -25,7 +25,6 @@ Cowrie listens on 2222/2223 (redirected from 22/23 via iptables). Sessions, logi
 
 ```bash
 git clone <repo-url> ~/honey
-git clone https://github.com/OGabiruuu/honeystuff.git ~/honeypotOntology
 cd ~/honey
 ```
 
@@ -87,7 +86,7 @@ nano semantic/ontop.properties
 
 Set `jdbc.password` at `semantic/ontop.properties` to the same value as `SEMANTIC_DB_PASSWORD`. Adjust the JDBC URL if you changed the database connection settings.
 
-The dependency script downloads the published honeystuff 0.1.0 release, UCO, PROV-O and their transitive imports into `semantic/cache/`. The current Compose configuration still requires the sibling ontology directory; dependency preparation itself no longer uses it. See the [ontology loading notes](semantic/README.md#dependencies-and-ontology-loading).
+The dependency script downloads the published honeystuff 0.1.0 release, UCO, PROV-O and their transitive imports into `semantic/cache/`. Ontop loads this prepared cache read-only; no ontology checkout is required to run the stack. Keep the cache available for startup and offline restarts. See the [ontology loading notes](semantic/README.md#dependencies-and-ontology-loading).
 
 ### 5. Start the stack
 
