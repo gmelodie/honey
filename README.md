@@ -87,7 +87,7 @@ nano semantic/ontop.properties
 
 Set `jdbc.password` at `semantic/ontop.properties` to the same value as `SEMANTIC_DB_PASSWORD`. Adjust the JDBC URL if you changed the database connection settings.
 
-The dependency script downloads UCO, PROV-O and their transitive imports for local loading. Keep `semantic/cache/` and the sibling ontology directory available.
+The dependency script downloads the published honeystuff 0.1.0 release, UCO, PROV-O and their transitive imports into `semantic/cache/`. The current Compose configuration still requires the sibling ontology directory; dependency preparation itself no longer uses it. See the [ontology loading notes](semantic/README.md#dependencies-and-ontology-loading).
 
 ### 5. Start the stack
 
