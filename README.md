@@ -21,6 +21,8 @@ Cowrie listens on 2222/2223 (redirected from 22/23 via iptables). Sessions, logi
 
 ## Setup
 
+These instructions are for a new installation. For an existing deployment, follow the [honeystuff upgrade and rollback guide](semantic/UPGRADE.md); retain its configured identities and credentials.
+
 ### 1. Clone
 
 ```bash
@@ -41,13 +43,13 @@ Open a new terminal and confirm login on the new port before continuing.
 
 ### 3. Configure .env
 
-If this is a new instalation, start generating the first 2 UUIDs necessary for the semantic stack indentify this deployment uniquely. Then, copy then at `.env` along it's other configurations:
+For a new installation, generate the two persistent UUIDs that identify the deployment and its SQL source:
 
 ```bash
 python3 semantic/identity.py --new
 ```
 
-Then, create the file:
+Create `.env` and copy the printed UUIDs into its semantic settings:
 
 ```bash
 cp .env.example .env
@@ -79,6 +81,7 @@ Get reCAPTCHA keys at [google.com/recaptcha/admin](https://www.google.com/recapt
 python3 -m venv semantic/.venv
 semantic/.venv/bin/python -m pip install -r semantic/requirements.txt
 semantic/.venv/bin/python semantic/dependencies.py
+semantic/.venv/bin/python semantic/dependencies.py --offline
 
 cp semantic/ontop.properties.example semantic/ontop.properties
 nano semantic/ontop.properties
@@ -86,7 +89,7 @@ nano semantic/ontop.properties
 
 Set `jdbc.password` at `semantic/ontop.properties` to the same value as `SEMANTIC_DB_PASSWORD`. Adjust the JDBC URL if you changed the database connection settings.
 
-The dependency script downloads the published honeystuff 0.1.0 release, UCO, PROV-O and their transitive imports into `semantic/cache/`. Ontop loads this prepared cache read-only; no ontology checkout is required to run the stack. Keep the cache available for startup and offline restarts. See the [ontology loading notes](semantic/README.md#dependencies-and-ontology-loading).
+The dependency script downloads the published honeystuff 0.1.0 release, UCO, PROV-O and their transitive imports into `semantic/cache/`. Ontop loads this prepared cache read-only; no ontology checkout is required to run the stack. Downloads happen during preparation, while startup and queries use the cache. Keep the complete cache, including its catalog and manifest, available for offline restarts. See the [ontology loading notes](semantic/README.md#dependencies-and-ontology-loading).
 
 ### 5. Start the stack
 
@@ -135,15 +138,17 @@ Start attempting a login at your honeypot's fake shell:
 ssh root@your-server-ip    # should land in a fake shell
 ```
 
-After this attempt, this query should return at least one **authentication observation** (hopefully, not many bots will be atacking you at this initialization and you'll be able to see the credentials used in your attempt):
+After this attempt, query the authentication observations using the published honeystuff vocabulary:
 
 ```bash
-curl 'https://honey.example.com/sparql' \
+curl --fail-with-body 'https://honey.example.com/sparql' \
   --data-urlencode 'query@semantic/queries/authentications.rq' \
   -H 'Accept: application/sparql-results+json'
 ```
 
 For dashboard visualization, open `https://honey.example.com`.
+
+For `/data/` redirects and Turtle/JSON-LD descriptions, see the [resource description examples](semantic/README.md#resource-descriptions). The [isolated semantic tests](semantic/README.md#isolated-tests) verify publication without using production data.
 
 ---
 
@@ -164,8 +169,8 @@ cargo run --release --bin honey-import -- /path/to/cowrie.json*
 
 ## Notes
 
-- All containers use `network_mode: host` and communicate via `127.0.0.1`.
-- `.env` is gitignored. Never commit it.
+- The production PostgreSQL, capture, web, proxy and Ontop services use host networking and communicate via `127.0.0.1`. The isolated semantic fixture uses its own internal bridge.
+- `.env` and `semantic/ontop.properties` are gitignored. Keep their credentials private.
 - Dashboard stats refresh every 5 minutes; wordlists every 6 hours.
 - `setup-port-redirect.sh` is idempotent, so you can run it again.
 - Back up the semantic UUIDs, `semantic/ontop.properties` and dependency cache.

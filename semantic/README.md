@@ -4,6 +4,8 @@ Ontop translates SPARQL queries into read-only SQL over the existing PostgreSQL 
 
 Nginx exposes /sparql through Ontop and forwards /data/ to the existing Rust web server. The semantic Rust module returns resource descriptions using Ontop; it does not connect to PostgreSQL or maintain a second RDF store. No production deployment is configured or performed by these files.
 
+For an existing endpoint adopting the published vocabulary, use the [honeystuff upgrade and rollback guide](UPGRADE.md). It preserves deployment/source identities and credentials, stages the release cache, and updates only the publication configuration.
+
 ## File responsibilities
 
 | File | Responsibility |
@@ -34,6 +36,8 @@ Run these commands from the honey directory. Neither the stack nor its semantic 
 
     python3 -m venv semantic/.venv
     semantic/.venv/bin/python -m pip install -r semantic/requirements.txt
+    semantic/.venv/bin/python semantic/dependencies.py
+    semantic/.venv/bin/python semantic/dependencies.py --offline
     cp semantic/ontop.properties.example semantic/ontop.properties
 
 Generate identities once for a genuinely new installation/source:
@@ -106,9 +110,9 @@ The output includes `cache/honeystuff.ttl`, individually cached imports, a self-
 
 The old `--ontology-dir` option is removed. To prepare a fresh cache independently, use `--cache /path/to/new-cache` and then verify that directory with the same option plus `--offline`. Older caches lacking redirect provenance use an incompatible metadata format; prepare a fresh directory and preserve the old cache for rollback. Do not replace files used by a running Ontop instance. Compose mounts `semantic/cache/` at `/opt/ontop/cache` read-only and refuses to create a missing cache directory. Complete dependency preparation before starting Ontop. It uses the cached entry point and catalog without downloads at startup or during queries.
 
-Run the acquisition tests without internet access:
+Run the acquisition tests without internet access using the installed requirements:
 
-    python3 -m unittest discover -s semantic/tests -p test_dependencies.py -v
+    semantic/.venv/bin/python -m unittest discover -s semantic/tests -p test_dependencies.py -v
 
 Ontop mounts the ontology cache, rendered mapping/facts, and properties read-only. It loads configuration at startup. Semantic rule changes are made in the templates; changing the source schema or ontology does not automatically adapt those rules. Dependency acquisition and ontology handling remain separate from identity substitution.
 
@@ -131,10 +135,10 @@ The role setup is an optional Compose profile. Normal endpoint startup has no de
 
 PostgreSQL remains on loopback. Ontop listens on 127.0.0.1:8380; Nginx exposes /sparql on the existing dashboard domain, without a reCAPTCHA requirement. Missing manual configuration files fail the bind mounts rather than being created as directories.
 
-After editing templates or identity settings, explicitly render and recreate the endpoint:
+After editing templates, explicitly render and recreate the endpoint:
 
     docker compose run --rm --build --no-deps semantic-render
-    docker compose up -d --force-recreate ontop
+    docker compose up -d --no-deps --force-recreate --wait ontop
 
 Restarting the Ontop container alone does not rerun marker substitution. Do not change persistent identity settings as part of routine maintenance. JDBC settings remain manual and are never rewritten by identity.py.
 
@@ -220,14 +224,14 @@ curl -L 'https://YOUR_DASHBOARD_HOST/data/deployments/DEPLOYMENT_UUID/software/S
 
 For direct local testing, request http://127.0.0.1:8373/data/deployments/DEPLOYMENT_UUID/description. A resource request without /description redirects to the configured public domain; curl -L therefore needs that domain reachable. This does not change the identifiers to localhost.
 
-Existing installations can rebuild only the affected services after these code/runtime changes:
+When updating the Rust description implementation or its serialization runtime, existing installations can rebuild only the affected services:
 
 ```bash
 docker compose up -d --build --no-deps --wait ontop
 docker compose up -d --build --no-deps web
 ```
 
-The existing Nginx dashboard forwarding already covers /data/. No administrative SQL or capture restart is required.
+The existing Nginx dashboard forwarding already covers /data/. No administrative SQL or capture restart is required for that update. For the vocabulary migration, use the [upgrade guide](UPGRADE.md), which also prepares the ontology cache and rerenders mapping/facts.
 
 ## Isolated tests
 
@@ -248,6 +252,8 @@ The fixture runs the production renderer with fixed synthetic identifiers and th
 The fixture uses an internal Docker bridge with no internet egress or published ports. Host-side tests on Linux discover the private address of the namespace shared by Ontop, Rust and Nginx. HTTPS requests retain the honey.test Host header and use a self-signed certificate; only the synthetic test client disables certificate verification. The runtime check confirms the internal network and read-only mounts, restarts Ontop and then its Rust/Nginx siblings, and compares the complete instance IRI inventory before and after recovery. Docker replaces the shared namespace when Ontop restarts, so its siblings must rejoin it. PostgreSQL, the reader setup and the renderer are left running or completed; no data or mapping reload is performed. Imported outcomes, superclass inference and resource descriptions must still work after restart. Both initial startup and restart therefore use the prepared cache without access to the ontology website. Production network bindings are unchanged.
 
 The Docker CI job runs dependency preparation, offline verification and contract checks, then builds and starts this fixture and runs the integration suite. Its web service reuses the same root image built for the existing binary/script checks, avoiding a second Rust compilation. Failure logs are collected and fixture containers, network and volumes are removed even when a check fails. The separate Rust CI job retains formatting, Clippy and test checks.
+
+On 6 December 2026, validation covered 33 offline tests and 30 integration checks against honeystuff 0.1.0. All 95 local instance IRIs in the synthetic fixture resolved through 303 to valid RDF descriptions; the fixture exposed four authentication observations and 34 observations through superclass inference. The restart check was corrected for Docker's shared namespace lifecycle and rerun on its own. The fixture was removed after verification; no production deployment was changed.
 
 Tests exercise unchanged templates, repeatable rendering, invalid/unfilled inputs, the template SQL against the RFC UUID vector and an independent Python calculation, read-only privileges, null/empty fields, traceability, current-state identity, imported outcome individuals without repeated facts, and superclass inference from the ontology. The fixture uses the production schema with synthetic data for the eight published tables, excluded sensor/campaign rows and an unrelated table that the reader cannot access. Extended checks cover conservative input, typed file hashes, partial recordings/fingerprints, terminal truncation, address/GeoIP joins, curated infrastructure metadata, blank-node facet links and Turtle export, and exclusion of sensor/campaign SQL data, including denied reader access to both tables.
 

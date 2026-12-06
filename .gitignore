@@ -5,3 +5,5 @@ wordlists/
 __pycache__/
 /semantic/cache/
 /semantic/generated/
+/semantic/ontop.properties
+/semantic/.venv/
