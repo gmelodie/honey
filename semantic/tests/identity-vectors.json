@@ -1,0 +1,37 @@
+{
+  "baseline_commit": "a7be794",
+  "host": "honey.test",
+  "deployment_uuid": "5dc6ee46-12a8-421c-b901-1ae2d69aca1f",
+  "source_namespace_uuid": "80cead13-5025-4ead-a92c-9665ff343342",
+  "source_uuid_vectors": {
+    "dataset:logical-current-v1": "75cacf34-febe-8c77-8c20-79f003c3add8",
+    "record-v1:public.auth:id:int4:1": "e45cdc22-1401-8cd4-b489-405e206ca28b",
+    "observation:authentication-v1:public.auth:id:int4:1": "8f359001-8457-8d29-a8c4-42fd2bbcb0aa",
+    "record-v1:public.sessions:id:bpchar:s1": "2a8dfa2f-1815-8389-91ef-ee3e8f283219",
+    "observation:session-state-v1:public.sessions:id:bpchar:s1": "e5a956d9-e6cf-880f-8e54-b253a2c63a94",
+    "session-v1:public.sessions:id:bpchar:s1": "7d9ced8f-f4d6-8e90-b513-04bcd0aaa273"
+  },
+  "resource_templates": [
+    "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/artifacts/{artifact_uuid}",
+    "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/hashes/{hash_uuid}",
+    "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/objects/{address_uuid}",
+    "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/objects/{autonomous_system_uuid}",
+    "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/objects/{connection_uuid}",
+    "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/objects/{fingerprint_uuid}",
+    "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/objects/{url_uuid}",
+    "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/observations/{observation_uuid}",
+    "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/records/{client_record_uuid}",
+    "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/records/{record_uuid}",
+    "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/results/{asn_result_uuid}",
+    "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/results/{country_result_uuid}",
+    "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/sessions/{session_uuid}"
+  ],
+  "fact_instance_iris": [
+    "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f",
+    "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/datasets/75cacf34-febe-8c77-8c20-79f003c3add8",
+    "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/environments/494c281f-8f2a-8027-a8e5-5c5edd809a13",
+    "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/software/219427b9-4c7f-8501-85e1-ca6e5e38948a",
+    "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/software/28b83801-2815-8b63-a88f-399c4fe4db00",
+    "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/software/5e293b6e-235c-87da-bf37-989640cd49d0"
+  ]
+}

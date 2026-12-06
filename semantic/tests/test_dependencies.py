@@ -185,6 +185,48 @@ class Dependencies(unittest.TestCase):
             calls.assert_not_called()
             self.assertEqual(list(Path(directory).iterdir()), [])
 
+    def test_missing_transitive_document_fails_offline_without_repair(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cache = Path(directory)
+            with acquisition():
+                deps.prepare_dependencies(cache)
+            filename = hashlib.sha256(EXTERNAL.encode()).hexdigest() + ".ttl"
+            (cache / filename).unlink()
+            original = {path.name: path.read_bytes() for path in cache.iterdir()}
+            with patch.object(deps, "urlopen") as calls:
+                with self.assertRaisesRegex(ValueError, "Missing offline dependency"):
+                    deps.prepare_dependencies(cache, offline=True)
+                calls.assert_not_called()
+            self.assertEqual(original, {path.name: path.read_bytes() for path in cache.iterdir()})
+
+    def test_cached_version_is_revalidated_even_with_matching_checksum(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cache = Path(directory)
+            with acquisition():
+                deps.prepare_dependencies(cache)
+            iri = deps.HONEYSTUFF + "evidence/0.1.0"
+            key = hashlib.sha256(iri.encode()).hexdigest()
+            path = cache / f"{key}.ttl"
+            data = path.read_bytes().replace(b"evidence/0.1.0", b"evidence/9.0.0")
+            path.write_bytes(data)
+            lock = cache / f"{key}.json"
+            metadata = json.loads(lock.read_text())
+            metadata["sha256"] = hashlib.sha256(data).hexdigest()
+            lock.write_text(json.dumps(metadata))
+            with patch.object(deps, "urlopen") as calls:
+                with self.assertRaisesRegex(ValueError, "Unexpected ontology version"):
+                    deps.prepare_dependencies(cache, offline=True)
+                calls.assert_not_called()
+
+    def test_rdfxml_dependency_is_cached_as_turtle(self):
+        source = Graph().parse(data=document("https://dependency.test/vocabulary", EXTERNAL), format="turtle")
+        data = source.serialize(format="xml", encoding="utf-8")
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(deps, "urlopen", return_value=Response(data, EXTERNAL, "application/rdf+xml")), redirect_stdout(io.StringIO()):
+                graph, filename, metadata = deps.cache_import(EXTERNAL, Path(directory), False)
+            self.assertEqual(metadata["content_type"], "application/rdf+xml")
+            self.assertEqual(set(graph), set(Graph().parse(Path(directory) / filename, format="turtle")))
+
     def test_corrupted_cache_is_not_silently_refetched(self):
         for artifact in ["honeystuff.ttl", "catalog.xml", "manifest.json"]:
             with self.subTest(artifact=artifact), tempfile.TemporaryDirectory() as directory:

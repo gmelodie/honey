@@ -30,7 +30,7 @@ UCO and PROV-O are loaded through the ontology's versioned imports. The mapping 
 
 ## One-time configuration
 
-Run these commands from the honey directory. No sibling ontology checkout is required to run the stack. The current offline contract test still reads that checkout; adapting it to the prepared cache is a separate test change.
+Run these commands from the honey directory. Neither the stack nor its semantic tests require a sibling ontology checkout. Prepare the published release cache before running the contract tests.
 
     python3 -m venv semantic/.venv
     semantic/.venv/bin/python -m pip install -r semantic/requirements.txt
@@ -234,12 +234,14 @@ The existing Nginx dashboard forwarding already covers /data/. No administrative
 Run from the parent project directory:
 
     honey/semantic/.venv/bin/python honey/semantic/dependencies.py --offline
-    honey/semantic/.venv/bin/python -m unittest discover -s honey/semantic/tests -p test_contract.py -v
+    honey/semantic/.venv/bin/python -m unittest discover -s honey/semantic/tests -p 'test_*.py' -v
     honey/semantic/.venv/bin/python honey/semantic/tests/configure.py
     docker compose -f honey/semantic/tests/compose.yml up -d --build --wait
     env HONEY_SEMANTIC_INTEGRATION=1 honey/semantic/.venv/bin/python -m unittest discover -s honey/semantic/tests -p test_endpoint.py -v
 
 On a fresh checkout, install the two development requirements and run dependency preparation without --offline first.
+
+The offline suite verifies the prepared release cache without HTTP requests or a sibling ontology repository. Acquisition tests use synthetic responses and a loopback redirect server. They cover content negotiation, Turtle served as plain text, RDF/XML, recursive imports, incorrect identifiers/versions, missing documents, and cache corruption. Contract checks resolve mapped terms, SQL vocabulary constants, named outcomes, and example-query terms against the cached honeystuff release. `tests/identity-vectors.json` records the synthetic instance identities and resource templates from pre-migration commit `a7be794`; these remain fixed across the vocabulary migration. Missing preparation fails the contract checks with an explicit instruction, rather than skipping them or downloading automatically. Endpoint tests in the same discovery command remain skipped until `HONEY_SEMANTIC_INTEGRATION=1` is set for the running fixture.
 
 The fixture runs the production renderer with fixed synthetic identifiers and the actual versioned templates. It does not construct mapping rules or alter production files. Its JDBC properties are written explicitly in tests/ontop.properties. The fixture also runs the real honey-web binary against Ontop and checks every published resource kind, 303/404/406/405 behavior, HEAD, and equivalent Turtle/JSON-LD graphs including blank-node facets. The isolated Nginx serves HTTPS on 127.0.0.1:18443 with the honey.test Host header and a self-signed certificate; only the synthetic test client disables certificate verification.
 

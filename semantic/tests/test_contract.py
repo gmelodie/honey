@@ -1,7 +1,10 @@
 """Check template rendering, configuration consistency, and identity without an endpoint."""
 
 from pathlib import Path
+from contextlib import redirect_stdout
 import configparser
+import io
+import json
 import os
 import re
 import subprocess
@@ -9,17 +12,17 @@ import sys
 import tempfile
 import unittest
 import uuid
+from unittest.mock import patch
 
 from rdflib import BNode, Graph, RDF, URIRef
 from rdflib.namespace import OWL
+from rdflib.plugins.sparql.parser import parseQuery
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from check_config import CORE, EVIDENCE, INFRA, OBSERVABLE, RR, validate_configuration
 from configure import DEPLOYMENT_ID, HOST, SEMANTIC, SOURCE_NAMESPACE, write_fixture
+from dependencies import HONEYSTUFF, RELEASE, prepare_dependencies
 from identity import infrastructure_uuids, render_templates, uuid_v8
-
-ONTOLOGY = SEMANTIC.parents[1] / "honeypotOntology"
-
 
 class PublicationContract(unittest.TestCase):
     def test_startup_requires_persistent_identity_settings(self):
@@ -84,17 +87,6 @@ class PublicationContract(unittest.TestCase):
         self.assertEqual(uuid_v8(uuid.NAMESPACE_DNS, "record:1"), uuid_v8(uuid.NAMESPACE_DNS, "record:1"))
         self.assertNotEqual(uuid_v8(uuid.NAMESPACE_DNS, "record:1"), uuid_v8(uuid.NAMESPACE_DNS, "observation:1"))
         self.assertNotEqual(uuid_v8(uuid.NAMESPACE_DNS, "record:1"), uuid_v8(uuid.NAMESPACE_URL, "record:1"))
-
-    def test_outcomes_are_defined_only_in_ontology(self):
-        ontology = Graph().parse(ONTOLOGY / "ontology/evidence.ttl")
-        self.assertIn((EVIDENCE.authenticationOutcome, RDF.type, OWL.ObjectProperty), ontology)
-        with tempfile.TemporaryDirectory() as directory:
-            output = Path(directory)
-            write_fixture(output)
-            facts = Graph().parse(output / "facts.ttl")
-            for outcome in [EVIDENCE.AuthenticationAccepted, EVIDENCE.AuthenticationRejected]:
-                self.assertIn((outcome, RDF.type, EVIDENCE.AuthenticationOutcome), ontology)
-                self.assertEqual(list(facts.triples((outcome, None, None))), [])
 
     def test_configuration_rejects_inconsistent_namespaces(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -204,6 +196,94 @@ class PublicationContract(unittest.TestCase):
             config.read(source / "config/cowrie.cfg")
             environment = next(facts.subjects(RDF.type, INFRA.PresentedEnvironment))
             self.assertEqual(str(facts.value(environment, CORE.name)), config["honeypot"]["hostname"])
+
+
+    def test_published_identity_matches_pre_migration_vectors(self):
+        vectors = json.loads(Path(__file__).with_name("identity-vectors.json").read_text())
+        self.assertEqual((HOST, DEPLOYMENT_ID, SOURCE_NAMESPACE), (
+            vectors["host"], vectors["deployment_uuid"], vectors["source_namespace_uuid"]))
+        for name, expected in vectors["source_uuid_vectors"].items():
+            with self.subTest(name=name):
+                self.assertEqual(uuid_v8(SOURCE_NAMESPACE, name), expected)
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            write_fixture(output)
+            mapping = Graph().parse(output / "mapping.ttl")
+            facts = Graph().parse(output / "facts.ttl")
+            templates = {str(value) for value in mapping.objects(None, RR.template)}
+            self.assertEqual(templates, set(vectors["resource_templates"]))
+            base = f"https://{HOST}/data/deployments/{DEPLOYMENT_ID}"
+            instances = {str(value) for triple in facts for value in triple
+                         if isinstance(value, URIRef) and str(value).startswith(base)}
+            self.assertEqual(instances, set(vectors["fact_instance_iris"]))
+
+    def test_publication_inputs_do_not_use_the_retired_vocabulary(self):
+        paths = [SEMANTIC / name for name in ["mapping.ttl", "facts.ttl", "check_config.py", "dependencies.py"]]
+        paths += sorted((SEMANTIC / "queries").glob("*.rq"))
+        paths += [Path(__file__).with_name("test_endpoint.py")]
+        for path in paths:
+            with self.subTest(path=path.name):
+                # Match only the retired vocabulary; example publication hosts remain valid.
+                self.assertNotRegex(path.read_text(), r"https?://example\.org/honeypot(?:[/\s\"'<>]|$)")
+
+
+class PublishedOntologyContract(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cache = SEMANTIC / "cache"
+        # Missing/corrupted preparation is an error, never an implicit download or skip.
+        with patch("dependencies.urlopen", side_effect=AssertionError("Contract tests must remain offline")):
+            with redirect_stdout(io.StringIO()):
+                try:
+                    prepare_dependencies(cache, offline=True)
+                except (OSError, ValueError) as exc:
+                    raise AssertionError(f"Prepare the release cache with semantic/dependencies.py before testing: {exc}") from exc
+        cls.ontology = Graph()
+        manifest = json.loads((cache / "manifest.json").read_text())
+        for item in manifest:
+            if item["iri"] in RELEASE:
+                cls.ontology.parse(cache / item["file"], format="turtle")
+        cls.defined_terms = {str(subject) for subject in cls.ontology.subjects()}
+
+    def assert_defined(self, terms):
+        self.assertTrue(terms, "Expected application vocabulary references")
+        self.assertEqual(set(terms) - self.defined_terms, set(), "Undefined honeystuff terms")
+
+    def test_outcomes_are_defined_only_in_ontology(self):
+        self.assertIn((EVIDENCE.authenticationOutcome, RDF.type, OWL.ObjectProperty), self.ontology)
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            write_fixture(output)
+            facts = Graph().parse(output / "facts.ttl")
+            for outcome in [EVIDENCE.AuthenticationAccepted, EVIDENCE.AuthenticationRejected]:
+                self.assertIn((outcome, RDF.type, EVIDENCE.AuthenticationOutcome), self.ontology)
+                self.assertEqual(list(facts.triples((outcome, None, None))), [])
+
+    def test_mapping_and_facts_reference_defined_application_terms(self):
+        for name in ["mapping.ttl", "facts.ttl"]:
+            with self.subTest(name=name):
+                graph = Graph().parse(SEMANTIC / name)
+                self.assert_defined({str(value) for triple in graph for value in triple
+                                     if isinstance(value, URIRef) and str(value).startswith(HONEYSTUFF)})
+
+    def test_sql_vocabulary_constants_are_defined(self):
+        mapping = Graph().parse(SEMANTIC / "mapping.ttl")
+        terms = {term for query in mapping.objects(None, RR.sqlQuery)
+                 for term in re.findall(r"https://w3id\.org/honeystuff/[^\s'\"<>]+", str(query))}
+        self.assert_defined(terms)
+        self.assertTrue({str(EVIDENCE.AuthenticationAccepted), str(EVIDENCE.AuthenticationRejected)} <= terms)
+
+    def test_example_queries_parse_and_reference_defined_application_terms(self):
+        for path in sorted((SEMANTIC / "queries").glob("*.rq")):
+            with self.subTest(query=path.name):
+                text = path.read_text()
+                parseQuery(text)
+                prefixes = dict(re.findall(r"(?i)PREFIX\s+(\w+):\s*<([^>]+)>", text))
+                terms = {prefixes[prefix] + local for prefix, local in re.findall(r"\b(\w+):([A-Za-z_][\w-]*)", text)
+                         if prefix in prefixes and prefixes[prefix].startswith(HONEYSTUFF)}
+                terms.update(term for term in re.findall(r"<([^>]+)>", text)
+                             if term.startswith(HONEYSTUFF) and not term.endswith("/"))
+                self.assert_defined(terms)
 
 
 if __name__ == "__main__":
