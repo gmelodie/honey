@@ -235,6 +235,8 @@ The existing Nginx dashboard forwarding already covers /data/. No administrative
 
 ## Isolated tests
 
+For step-by-step commands and expected results you can inspect yourself, use the [manual verification tutorial](MANUAL-TEST.md). It includes direct SQL/SPARQL comparisons, RDF descriptions, error responses, an offline restart, and separate deployed capture/dashboard checks.
+
 Run from the parent project directory:
 
     honey/semantic/.venv/bin/python honey/semantic/dependencies.py --offline
