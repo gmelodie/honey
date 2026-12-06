@@ -1,11 +1,11 @@
 @prefix rr: <http://www.w3.org/ns/r2rml#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
-@prefix evidence: <https://example.org/honeypot/evidence/> .
-@prefix inter: <https://example.org/honeypot/interaction/> .
+@prefix evidence: <https://w3id.org/honeystuff/evidence/> .
+@prefix inter: <https://w3id.org/honeystuff/interaction/> .
 @prefix core: <https://ontology.unifiedcyberontology.org/uco/core/> .
 @prefix observable: <https://ontology.unifiedcyberontology.org/uco/observable/> .
 @prefix types: <https://ontology.unifiedcyberontology.org/uco/types/> .
-@prefix enrich: <https://example.org/honeypot/enrichment/> .
+@prefix enrich: <https://w3id.org/honeystuff/enrichment/> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix map: <urn:honey:mapping:> .
@@ -625,8 +625,8 @@ FROM (
     SELECT a.id::text AS local_id,
         'locator-v1:public.auth:id:int4:' || a.id::text AS locator,
         a.username, a.password, a."timestamp" AS observed_at,
-        CASE WHEN a.success IS TRUE THEN 'https://example.org/honeypot/evidence/AuthenticationAccepted'
-             WHEN a.success IS FALSE THEN 'https://example.org/honeypot/evidence/AuthenticationRejected'
+        CASE WHEN a.success IS TRUE THEN 'https://w3id.org/honeystuff/evidence/AuthenticationAccepted'
+             WHEN a.success IS FALSE THEN 'https://w3id.org/honeystuff/evidence/AuthenticationRejected'
         END AS outcome,
         encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
             convert_to('record-v1:public.auth:id:int4:' || a.id::text, 'UTF8')), 'hex') AS record_hash,
@@ -917,8 +917,8 @@ WITH source_values AS (
         d.outfile AS file_path,
         d.shasum AS raw_shasum,
         d.source AS reported_capture_source,
-        CASE WHEN d.outfile IS NOT NULL AND d.outfile <> '' THEN 'https://example.org/honeypot/evidence/FileCaptureObservation' END AS capture_class,
-        CASE WHEN d.url IS NOT NULL AND d.url <> '' THEN 'https://example.org/honeypot/evidence/FileTransferObservation' END AS transfer_class,
+        CASE WHEN d.outfile IS NOT NULL AND d.outfile <> '' THEN 'https://w3id.org/honeystuff/evidence/FileCaptureObservation' END AS capture_class,
+        CASE WHEN d.url IS NOT NULL AND d.url <> '' THEN 'https://w3id.org/honeystuff/evidence/FileTransferObservation' END AS transfer_class,
         CASE WHEN d.source LIKE 'redir %' THEN 'redirection' WHEN d.source = 'stdin' THEN 'stdin' WHEN d.source LIKE 'scp %' THEN 'scp' WHEN d.source LIKE 'sftp %' THEN 'sftp' END AS capture_method,
         CASE WHEN d.source LIKE 'redir %' THEN NULLIF(substr(d.source, 7), '') WHEN d.source LIKE 'scp %' THEN NULLIF(substr(d.source, 5), '') END AS target_path,
         CASE WHEN d.outfile IS NOT NULL AND d.outfile <> '' AND d.shasum ~ '^[0-9A-Fa-f]{64}$' THEN d.shasum END AS hash_value,
@@ -1046,7 +1046,7 @@ WITH source_values AS (
         i.input AS raw_input,
         i.success AS raw_success,
         CASE WHEN i.success IS TRUE THEN i.input END AS command_text,
-        CASE WHEN i.success IS TRUE THEN 'https://example.org/honeypot/evidence/CommandSubmissionObservation' ELSE 'https://example.org/honeypot/evidence/EventObservation' END AS observation_class,
+        CASE WHEN i.success IS TRUE THEN 'https://w3id.org/honeystuff/evidence/CommandSubmissionObservation' ELSE 'https://w3id.org/honeystuff/evidence/EventObservation' END AS observation_class,
         'record-v1:public.input:id:int4:' || i.id::text AS record_name,
         'observation:input-conservative-v1:public.input:id:int4:' || i.id::text AS observation_name,
         'session-v1:public.sessions:id:bpchar:' || i.session::text AS session_name

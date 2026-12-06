@@ -11,9 +11,9 @@ from rdflib import BNode, Graph, Namespace, RDF, URIRef
 from identity import infrastructure_uuids, uuid_v8
 
 
-EVIDENCE = Namespace("https://example.org/honeypot/evidence/")
-INFRA = Namespace("https://example.org/honeypot/infrastructure/")
-INTER = Namespace("https://example.org/honeypot/interaction/")
+EVIDENCE = Namespace("https://w3id.org/honeystuff/evidence/")
+INFRA = Namespace("https://w3id.org/honeystuff/infrastructure/")
+INTER = Namespace("https://w3id.org/honeystuff/interaction/")
 RR = Namespace("http://www.w3.org/ns/r2rml#")
 CORE = Namespace("https://ontology.unifiedcyberontology.org/uco/core/")
 OBSERVABLE = Namespace("https://ontology.unifiedcyberontology.org/uco/observable/")

@@ -2,7 +2,7 @@
 
 [mapping.ttl](mapping.ttl) is the authoritative, manually maintained R2RML template. It contains 38 TriplesMaps and 11 SQL logical tables publishing eight of the ten existing source tables. Identity/publication markers are substituted at startup; semantic assertions remain manually authored in mapping.ttl and facts.ttl.
 
-The implementation uses existing ontology terms. The producers, capture schema and ontology vocabulary are unchanged; the provisional facet publication policy is documented separately. The renderer computes the additional installation-level UUIDs without generating RDF rules. The administrative reader script grants SELECT explicitly on the eight mapped tables and revokes the former sensors/campaign_events grants.
+The implementation uses honeystuff terms under `https://w3id.org/honeystuff/`. The vocabulary namespace migration preserves the modeling rules, producers, capture schema and instance identities; the provisional facet publication policy is documented separately. The renderer computes the additional installation-level UUIDs without generating RDF rules. The administrative reader script grants SELECT explicitly on the eight mapped tables and revokes the former sensors/campaign_events grants.
 
 ## Table coverage
 
@@ -35,7 +35,7 @@ The mapping reuses these imported vocabulary prefixes:
 @prefix core: <https://ontology.unifiedcyberontology.org/uco/core/> .
 @prefix observable: <https://ontology.unifiedcyberontology.org/uco/observable/> .
 @prefix types: <https://ontology.unifiedcyberontology.org/uco/types/> .
-@prefix enrich: <https://example.org/honeypot/enrichment/> .
+@prefix enrich: <https://w3id.org/honeystuff/enrichment/> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 ```

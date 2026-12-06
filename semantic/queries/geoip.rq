@@ -1,5 +1,5 @@
-PREFIX inter: <https://example.org/honeypot/interaction/>
-PREFIX enrich: <https://example.org/honeypot/enrichment/>
+PREFIX inter: <https://w3id.org/honeystuff/interaction/>
+PREFIX enrich: <https://w3id.org/honeystuff/enrichment/>
 PREFIX core: <https://ontology.unifiedcyberontology.org/uco/core/>
 PREFIX observable: <https://ontology.unifiedcyberontology.org/uco/observable/>
 

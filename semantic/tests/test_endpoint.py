@@ -26,9 +26,9 @@ ENDPOINT = "https://127.0.0.1:18443/sparql"
 NAMESPACE = "80cead13-5025-4ead-a92c-9665ff343342"
 BASE = "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f"
 PREFIXES = f"PREFIX evidence: <{EVIDENCE}>\n"
-PREFIXES += """PREFIX infra: <https://example.org/honeypot/infrastructure/>
-PREFIX inter: <https://example.org/honeypot/interaction/>
-PREFIX enrich: <https://example.org/honeypot/enrichment/>
+PREFIXES += """PREFIX infra: <https://w3id.org/honeystuff/infrastructure/>
+PREFIX inter: <https://w3id.org/honeystuff/interaction/>
+PREFIX enrich: <https://w3id.org/honeystuff/enrichment/>
 PREFIX core: <https://ontology.unifiedcyberontology.org/uco/core/>
 PREFIX observable: <https://ontology.unifiedcyberontology.org/uco/observable/>
 PREFIX types: <https://ontology.unifiedcyberontology.org/uco/types/>

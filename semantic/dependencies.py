@@ -67,7 +67,7 @@ def prepare_dependencies(ontology_dir, cache, offline=False):
                 local[str(version)] = graph
 
     visited, aliases, manifest = set(), {}, []
-    pending = ["https://example.org/honeypot"]
+    pending = ["https://w3id.org/honeystuff/"]
     while pending:
         iri = pending.pop()
         if iri in visited:

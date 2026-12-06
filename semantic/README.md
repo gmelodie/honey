@@ -21,7 +21,9 @@ Nginx exposes /sparql through Ontop and forwards /data/ to the existing Rust web
 | ../src/semantic.rs | Resource validation, 303 redirects, RDF description requests and HTTP errors. |
 | database-role.sql | Explicit administrative provisioning of the reader role. |
 
-The ontology is the source of class/property definitions and named authentication outcomes. The mapping refers to those terms. The facts file contains only installation-specific assertions, including the known software components and presented persona; it does not repeat AuthenticationAccepted or AuthenticationRejected declarations.
+The [honeystuff ontology](https://w3id.org/honeystuff/) is the source of class/property definitions and named authentication outcomes. Its four vocabulary namespaces are `https://w3id.org/honeystuff/infrastructure/`, `https://w3id.org/honeystuff/interaction/`, `https://w3id.org/honeystuff/evidence/`, and `https://w3id.org/honeystuff/enrichment/`. The mapping refers to those terms. The facts file contains only installation-specific assertions, including the known software components and presented persona; it does not repeat AuthenticationAccepted or AuthenticationRejected declarations.
+
+Queries must use these published vocabulary IRIs. Deployment/source UUIDs and `/data/` instance IRIs retain their identities; UCO and PROV-O namespaces are unchanged. Ontology loading currently still uses the sibling `honeypotOntology` checkout, whose directory name is retained in the setup commands and Compose mounts.
 
 UCO and PROV-O are loaded through the ontology's versioned imports. The mapping preserves observation information, source records, and session context as distinct resources. Evidential support does not automatically assert a PROV derivation or a UCO action status.
 
