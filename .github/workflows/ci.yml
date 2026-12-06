@@ -46,13 +46,35 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: docker build --tag honey:ci .
+      - run: docker build --tag honey:ci --tag honey-semantic-test-web:local .
       - name: binaries run in the runtime image
         run: |
           set +e
           docker run --rm --entrypoint honey-import honey:ci
           test $? -eq 2
       - run: docker run --rm --entrypoint sh honey:ci -c 'test -x /usr/local/bin/stats-gen.sh && test -x /usr/local/bin/wordlist-gen.sh'
+      - name: Prepare the published ontology and check offline contracts
+        run: |
+          python3 -m venv semantic/.venv
+          semantic/.venv/bin/python -m pip install -r semantic/requirements.txt
+          semantic/.venv/bin/python semantic/dependencies.py
+          semantic/.venv/bin/python semantic/dependencies.py --offline
+          semantic/.venv/bin/python -m unittest discover -s semantic/tests -p 'test_*.py' -v
+          semantic/.venv/bin/python semantic/tests/configure.py
+      - name: Build and start the isolated publication fixture
+        run: |
+          docker compose -f semantic/tests/compose.yml build render ontop nginx
+          docker compose -f semantic/tests/compose.yml up -d --no-build --wait --wait-timeout 180
+      - name: Check SPARQL, descriptions and offline restart
+        env:
+          HONEY_SEMANTIC_INTEGRATION: "1"
+        run: semantic/.venv/bin/python -m unittest discover -s semantic/tests -p test_endpoint.py -v
+      - name: Fixture logs on failure
+        if: failure()
+        run: docker compose -f semantic/tests/compose.yml logs --no-color --tail 150
+      - name: Remove the isolated fixture
+        if: always()
+        run: docker compose -f semantic/tests/compose.yml down --volumes --remove-orphans
 
   shell:
     runs-on: ubuntu-24.04

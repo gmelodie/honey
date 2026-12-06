@@ -1,11 +1,13 @@
 """Exercise the actual Ontop endpoint and PostgreSQL fixture; opt in explicitly."""
 
 import json
+from functools import cache
 import os
 import ssl
 from pathlib import Path
 import subprocess
 import sys
+import time
 import unittest
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
@@ -22,7 +24,6 @@ COMPOSE = Path(__file__).with_name("compose.yml")
 SEMANTIC = Path(__file__).resolve().parents[1]
 RR = Namespace("http://www.w3.org/ns/r2rml#")
 MAPPING = Namespace("urn:honey:mapping:")
-ENDPOINT = "https://127.0.0.1:18443/sparql"
 NAMESPACE = "80cead13-5025-4ead-a92c-9665ff343342"
 BASE = "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f"
 PREFIXES = f"PREFIX evidence: <{EVIDENCE}>\n"
@@ -36,6 +37,20 @@ PREFIX prov: <http://www.w3.org/ns/prov#>
 """
 
 
+@cache
+def fixture_origin():
+    # The internal Linux bridge blocks internet egress and host port forwarding.
+    # Discover its private address only when a live test actually makes a request.
+    container = subprocess.check_output(["docker", "compose", "-f", str(COMPOSE), "ps", "-q", "ontop"], text=True).strip()
+    if not container:
+        raise RuntimeError("Start the isolated semantic fixture before integration testing")
+    state = json.loads(subprocess.check_output(["docker", "inspect", container], text=True))[0]
+    addresses = [network["IPAddress"] for network in state["NetworkSettings"]["Networks"].values()]
+    if len(addresses) != 1 or not addresses[0]:
+        raise RuntimeError("Expected one private bridge address for the isolated Ontop/Nginx namespace")
+    return "https://" + addresses[0]
+
+
 def sql(query, reader=False, check=True):
     command = ["docker", "compose", "-f", str(COMPOSE), "exec", "-T"]
     if reader:
@@ -44,16 +59,17 @@ def sql(query, reader=False, check=True):
     return subprocess.run(command, text=True, capture_output=True, check=check)
 
 
-def sparql(query, method="POST", accept="application/sparql-results+json"):
+def sparql(query, method="POST", accept="application/sparql-results+json", timeout=25):
+    endpoint = fixture_origin() + "/sparql"
     if method == "GET":
-        request = Request(ENDPOINT + "?" + urlencode({"query": query}), headers={"Accept": accept})
+        request = Request(endpoint + "?" + urlencode({"query": query}), headers={"Accept": accept})
     elif method == "RAW":
-        request = Request(ENDPOINT, data=query.encode(), headers={"Accept": accept, "Content-Type": "application/sparql-query"})
+        request = Request(endpoint, data=query.encode(), headers={"Accept": accept, "Content-Type": "application/sparql-query"})
     else:
-        request = Request(ENDPOINT, data=urlencode({"query": query}).encode(), headers={"Accept": accept, "Content-Type": "application/x-www-form-urlencoded"})
+        request = Request(endpoint, data=urlencode({"query": query}).encode(), headers={"Accept": accept, "Content-Type": "application/x-www-form-urlencoded"})
     request.add_header("Host", "honey.test")
     # The isolated Nginx fixture intentionally uses its self-signed bootstrap certificate.
-    with urlopen(request, timeout=25, context=ssl._create_unverified_context()) as response:
+    with urlopen(request, timeout=timeout, context=ssl._create_unverified_context()) as response:
         return response.read()
 
 
@@ -69,8 +85,16 @@ def observation(table, rule, key, key_type="int4"):
     return resource("observations", f"observation:{rule}:public.{table}:id:{key_type}:{key}")
 
 
-def ask(query):
-    return json.loads(sparql(PREFIXES + query))["boolean"]
+def ask(query, timeout=25):
+    return json.loads(sparql(PREFIXES + query, timeout=timeout))["boolean"]
+
+
+def local_instance_iris():
+    rows = bindings(f'''SELECT DISTINCT ?resource WHERE {{
+        {{ ?resource ?p ?o }} UNION {{ ?s ?p ?resource }}
+        FILTER(isIRI(?resource) && (STR(?resource) = "{BASE}" || STRSTARTS(STR(?resource), "{BASE}/")))
+    }} ORDER BY ?resource''')
+    return [row["resource"]["value"] for row in rows]
 
 
 @unittest.skipUnless(os.environ.get("HONEY_SEMANTIC_INTEGRATION") == "1", "Requires the isolated Compose fixture")
@@ -112,6 +136,20 @@ class EndpointIntegration(unittest.TestCase):
         self.assertTrue(json.loads(sparql("ASK {}", method="RAW"))["boolean"])
         count = bindings("SELECT (COUNT(?o) AS ?count) WHERE { ?o a evidence:AuthenticationObservation }")[0]["count"]["value"]
         self.assertEqual(int(count), int(sql("SELECT count(*) FROM public.auth").stdout))
+
+    def test_retired_vocabulary_is_absent_from_published_rdf(self):
+        old = "https://example.org/honeypot"
+        self.assertFalse(ask(f'''ASK {{ ?s ?p ?o . FILTER(
+            STRSTARTS(STR(?s), "{old}") || STRSTARTS(STR(?p), "{old}") ||
+            (isIRI(?o) && STRSTARTS(STR(?o), "{old}"))) }}'''))
+
+    def test_pre_migration_identity_vectors_match_sql_and_facts(self):
+        vectors = json.loads(Path(__file__).with_name("identity-vectors.json").read_text())
+        expected = BASE + "/observations/" + vectors["source_uuid_vectors"]["observation:authentication-v1:public.auth:id:int4:1"]
+        self.assertTrue(ask(f'ASK {{ <{expected}> a evidence:AuthenticationObservation }}'))
+        for iri in vectors["fact_instance_iris"]:
+            with self.subTest(resource=iri):
+                self.assertTrue(ask(f"ASK {{ <{iri}> ?p ?o }}"))
 
     def test_outcomes_unknown_and_session_context(self):
         rows = bindings("SELECT ?o ?s ?outcome WHERE { ?o a evidence:AuthenticationObservation . OPTIONAL { ?o evidence:inSession ?s } OPTIONAL { ?o evidence:authenticationOutcome ?outcome } }")
@@ -380,7 +418,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 def data_response(path, accept='text/turtle', method='GET'):
     opener = build_opener(HTTPSHandler(context=ssl._create_unverified_context()), NoRedirect())
-    request = Request('https://127.0.0.1:18443' + path, method=method,
+    request = Request(fixture_origin() + path, method=method,
                       headers={'Host': 'honey.test', 'Accept': accept})
     try:
         response = opener.open(request, timeout=25)
@@ -392,15 +430,12 @@ def data_response(path, accept='text/turtle', method='GET'):
 
 @unittest.skipUnless(os.environ.get('HONEY_SEMANTIC_INTEGRATION') == '1', 'Requires the isolated Compose fixture')
 class ResourceDescriptions(unittest.TestCase):
-    def test_every_published_kind_and_deployment_has_a_description(self):
-        resources = [BASE]
-        for kind in ['datasets', 'records', 'observations', 'sessions', 'objects',
-                     'artifacts', 'hashes', 'results', 'software', 'environments']:
-            rows = bindings(f'''SELECT DISTINCT ?resource WHERE {{
-                ?resource ?p ?o . FILTER(isIRI(?resource) && STRSTARTS(STR(?resource), "{BASE}/{kind}/"))
-            }} LIMIT 1''')
-            self.assertEqual(len(rows), 1, kind)
-            resources.append(rows[0]['resource']['value'])
+    def test_every_local_subject_or_object_iri_has_a_description(self):
+        resources = local_instance_iris()
+        self.assertIn(BASE, resources)
+        self.assertEqual({iri[len(BASE) + 1:].split('/')[0] for iri in resources if iri != BASE}, {
+            'datasets', 'records', 'observations', 'sessions', 'objects',
+            'artifacts', 'hashes', 'results', 'software', 'environments'})
         for iri in resources:
             with self.subTest(resource=iri):
                 path = urlsplit(iri).path
@@ -456,6 +491,46 @@ class ResourceDescriptions(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual(body, b'')
         self.assertEqual(data_response(path, method='POST')[0], 405)
+
+
+@unittest.skipUnless(os.environ.get('HONEY_SEMANTIC_INTEGRATION') == '1', 'Requires the isolated Compose fixture')
+class RuntimeRestart(unittest.TestCase):
+    def test_restart_uses_the_read_only_cache_without_internet_egress(self):
+        compose = ["docker", "compose", "-f", str(COMPOSE)]
+        container = subprocess.check_output(compose + ["ps", "-q", "ontop"], text=True).strip()
+        self.assertTrue(container)
+        state = json.loads(subprocess.check_output(["docker", "inspect", container], text=True))[0]
+        networks = state["NetworkSettings"]["Networks"]
+        self.assertEqual(len(networks), 1)
+        for network in networks.values():
+            detail = json.loads(subprocess.check_output(["docker", "network", "inspect", network["NetworkID"]], text=True))[0]
+            self.assertTrue(detail["Internal"], "Fixture must block external network access")
+        mounts = {mount["Destination"]: mount for mount in state["Mounts"]}
+        self.assertNotIn("/opt/ontop/ontology", mounts)
+        for path in ["/opt/ontop/cache", "/opt/ontop/input", "/opt/ontop/config/ontop.properties"]:
+            self.assertFalse(mounts[path]["RW"], path)
+        self.assertIn("--ontology=/opt/ontop/cache/honeystuff.ttl", state["Args"])
+        before = local_instance_iris()
+        self.assertTrue(before)
+        subprocess.run(compose + ["restart", "ontop"], check=True, capture_output=True)
+        # Docker creates a new namespace when its owner restarts. Rejoin it in
+        # order; otherwise the two network_mode: service:ontop siblings stay stale.
+        subprocess.run(compose + ["restart", "web", "nginx"], check=True, capture_output=True)
+        fixture_origin.cache_clear()
+        deadline = time.monotonic() + 120
+        while True:
+            try:
+                if ask("ASK { ?o a evidence:AuthenticationObservation }", timeout=3):
+                    break
+            except OSError:
+                pass
+            if time.monotonic() >= deadline:
+                self.fail("Ontop did not answer queries after its offline restart")
+            time.sleep(1)
+        self.assertEqual(local_instance_iris(), before)
+        self.assertEqual(int(bindings("SELECT (COUNT(?o) AS ?count) WHERE { ?o a evidence:Observation }")[0]["count"]["value"]), 34)
+        self.assertTrue(ask("ASK { evidence:AuthenticationAccepted a evidence:AuthenticationOutcome }"))
+        self.assertEqual(data_response(urlsplit(BASE).path + "/description")[0], 200)
 
 
 if __name__ == "__main__":

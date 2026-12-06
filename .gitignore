@@ -4,3 +4,4 @@ wordlists/
 /target
 __pycache__/
 /semantic/cache/
+/semantic/generated/

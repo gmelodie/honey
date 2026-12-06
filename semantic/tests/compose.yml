@@ -56,8 +56,6 @@ services:
         read_only: true
         bind:
           create_host_path: false
-    ports:
-      - "127.0.0.1:18443:443"
     command:
       - --port=8380
       - --mapping=/opt/ontop/input/mapping.ttl
@@ -86,6 +84,7 @@ services:
       web:
         condition: service_started
   web:
+    image: honey-semantic-test-web:local
     build:
       context: ../..
     entrypoint: ["honey-web"]
@@ -101,3 +100,8 @@ services:
 
 volumes:
   rendered:
+
+# Host-side tests discover the private bridge IP; services have no internet egress.
+networks:
+  default:
+    internal: true

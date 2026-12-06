@@ -220,11 +220,13 @@ class PublicationContract(unittest.TestCase):
     def test_publication_inputs_do_not_use_the_retired_vocabulary(self):
         paths = [SEMANTIC / name for name in ["mapping.ttl", "facts.ttl", "check_config.py", "dependencies.py"]]
         paths += sorted((SEMANTIC / "queries").glob("*.rq"))
-        paths += [Path(__file__).with_name("test_endpoint.py")]
         for path in paths:
             with self.subTest(path=path.name):
                 # Match only the retired vocabulary; example publication hosts remain valid.
                 self.assertNotRegex(path.read_text(), r"https?://example\.org/honeypot(?:[/\s\"'<>]|$)")
+        # Endpoint tests also contain deliberate negative queries for the retired vocabulary.
+        from test_endpoint import PREFIXES
+        self.assertNotRegex(PREFIXES, r"https?://example\.org/honeypot(?:[/\s\"'<>]|$)")
 
 
 class PublishedOntologyContract(unittest.TestCase):
