@@ -472,9 +472,12 @@ class ResourceDescriptions(unittest.TestCase):
                     graphs.append(graph)
                 self.assertTrue(isomorphic(*graphs))
 
-    def test_missing_resources_retired_facets_and_unknown_paths_are_404(self):
+    def test_missing_resources_redirect_and_missing_descriptions_are_404(self):
         missing = BASE + '/objects/00000000-0000-8000-8000-000000000000'
-        for iri in [missing, missing + '/description', BASE + '/facets/' + NAMESPACE,
+        code, headers, _ = data_response(urlsplit(missing).path)
+        self.assertEqual(code, 303)
+        self.assertEqual(headers['Location'], missing + '/description')
+        for iri in [missing + '/description', BASE + '/facets/' + NAMESPACE,
                     BASE + '/unknown/' + NAMESPACE, BASE + '/objects/not-a-uuid', BASE + '/description/extra']:
             code, headers, _ = data_response(urlsplit(iri).path)
             self.assertEqual(code, 404, iri)

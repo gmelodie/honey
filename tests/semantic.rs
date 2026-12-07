@@ -161,7 +161,7 @@ fn configuration_rejects_invalid_identity_and_backend_settings() {
 
 #[tokio::test]
 async fn all_published_kinds_and_deployment_redirect_to_canonical_descriptions() {
-    let backend = backend((0..11).map(|_| present()).collect()).await;
+    let backend = backend(vec![]).await;
     let mut paths = vec![BASE.to_string()];
     for kind in [
         "datasets",
@@ -187,38 +187,38 @@ async fn all_published_kinds_and_deployment_redirect_to_canonical_descriptions()
         assert_eq!(headers[header::CACHE_CONTROL], "no-store");
         assert!(body.is_empty());
     }
-    let requests = backend.state.requests.lock().unwrap();
-    assert_eq!(requests.len(), 11);
-    for (headers, query) in requests.iter() {
-        assert_eq!(headers[header::CONTENT_TYPE], "application/sparql-query");
-        assert_eq!(headers[header::ACCEPT], ASK);
-        assert!(query.starts_with("ASK { <https://honey.test/data/deployments/"));
-        assert!(!query.contains("untrusted.test"));
-    }
+    assert!(backend.state.requests.lock().unwrap().is_empty());
 }
 
 #[tokio::test]
-async fn unknown_resources_are_404_on_both_routes() {
-    let backend = backend(vec![
-        Reply::new(200, ASK, r#"{"boolean":false}"#),
-        Reply::new(200, ASK, r#"{"boolean":false}"#),
-    ])
+async fn unknown_resources_redirect_then_return_404_from_description() {
+    let backend = backend(vec![Reply::new(200, ASK, r#"{"boolean":false}"#)]).await;
+    let path = format!("{BASE}/objects/{ID}");
+    let (status, headers, body) = send(app(&backend), Method::GET, &path, &[]).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert_eq!(
+        headers[header::LOCATION],
+        format!("https://honey.test{path}/description")
+    );
+    assert!(body.is_empty());
+    assert!(backend.state.requests.lock().unwrap().is_empty());
+
+    let (status, headers, body) = send(
+        app(&backend),
+        Method::GET,
+        &format!("{path}/description"),
+        &[],
+    )
     .await;
-    for suffix in ["", "/description"] {
-        let (status, headers, body) = send(
-            app(&backend),
-            Method::GET,
-            &format!("{BASE}/objects/{ID}{suffix}"),
-            &[],
-        )
-        .await;
-        assert_eq!(status, StatusCode::NOT_FOUND);
-        assert!(!headers.contains_key(header::LOCATION));
-        assert_eq!(
-            serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
-            json!({"error":"not found"})
-        );
-    }
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(!headers.contains_key(header::LOCATION));
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
+        json!({"error":"not found"})
+    );
+    let requests = backend.state.requests.lock().unwrap();
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].1.starts_with("ASK {"));
 }
 
 #[tokio::test]
@@ -249,6 +249,14 @@ async fn descriptions_keep_the_rdf_body_and_query_facets_in_the_same_request() {
         Reply::new(200, "text/turtle;charset=UTF-8", TURTLE),
     ])
     .await;
+    let resource_path = format!("{BASE}/artifacts/{ID}");
+    let (status, headers, _) = send(app(&backend), Method::GET, &resource_path, &[]).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert_eq!(
+        headers[header::LOCATION],
+        format!("https://honey.test{resource_path}/description")
+    );
+    assert!(backend.state.requests.lock().unwrap().is_empty());
     let path = format!("{BASE}/artifacts/{ID}/description?query=ignored");
     let (status, headers, body) = send(app(&backend), Method::GET, &path, &[]).await;
     assert_eq!(status, StatusCode::OK);
@@ -258,6 +266,17 @@ async fn descriptions_keep_the_rdf_body_and_query_facets_in_the_same_request() {
     assert_eq!(body, TURTLE.as_bytes());
     let requests = backend.state.requests.lock().unwrap();
     assert_eq!(requests.len(), 2);
+    assert_eq!(
+        requests[0].0[header::CONTENT_TYPE],
+        "application/sparql-query"
+    );
+    assert_eq!(requests[0].0[header::ACCEPT], ASK);
+    assert!(
+        requests[0]
+            .1
+            .starts_with("ASK { <https://honey.test/data/deployments/")
+    );
+    assert!(!requests[0].1.contains("untrusted.test"));
     assert!(requests[1].1.contains("CONSTRUCT"));
     assert!(requests[1].1.contains("core:hasFacet ?facet"));
     assert!(requests[1].1.contains("isBlank(?facet)"));
@@ -344,7 +363,13 @@ async fn upstream_failures_are_not_reported_as_missing_resources() {
         Reply::new(200, "text/html", r#"{"boolean":false}"#),
     ] {
         let backend = backend(vec![reply]).await;
-        let (status, _, body) = send(app(&backend), Method::GET, BASE, &[]).await;
+        let (status, _, body) = send(
+            app(&backend),
+            Method::GET,
+            &format!("{BASE}/description"),
+            &[],
+        )
+        .await;
         assert_eq!(status, StatusCode::BAD_GATEWAY);
         assert!(
             !String::from_utf8(body)
@@ -372,33 +397,34 @@ async fn unavailable_backend_is_502_and_timeout_is_504() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/sparql", listener.local_addr().unwrap());
     drop(listener);
-    let (status, _, _) = send(
-        router(Config::new("honey.test", DEPLOYMENT, &url).unwrap()),
-        Method::GET,
-        BASE,
-        &[],
-    )
-    .await;
+    let unavailable = router(Config::new("honey.test", DEPLOYMENT, &url).unwrap());
+    for method in [Method::GET, Method::HEAD] {
+        let (status, headers, body) = send(unavailable.clone(), method, BASE, &[]).await;
+        assert_eq!(status, StatusCode::SEE_OTHER);
+        assert_eq!(
+            headers[header::LOCATION],
+            format!("https://honey.test{BASE}/description")
+        );
+        assert!(body.is_empty());
+    }
+    let path = format!("{BASE}/description");
+    let (status, _, _) = send(unavailable, Method::GET, &path, &[]).await;
     assert_eq!(status, StatusCode::BAD_GATEWAY);
     let mut slow = present();
-    slow.delay = Duration::from_secs(11);
+    slow.delay = Duration::from_secs(61);
     let backend = backend(vec![slow]).await;
-    let (status, _, _) = send(app(&backend), Method::GET, BASE, &[]).await;
+    let (status, _, _) = send(app(&backend), Method::GET, &path, &[]).await;
     assert_eq!(status, StatusCode::GATEWAY_TIMEOUT);
 }
 
 #[tokio::test]
 async fn head_and_method_handling_follow_get_routes() {
-    let backend = backend(vec![
-        present(),
-        present(),
-        Reply::new(200, "text/turtle", TURTLE),
-    ])
-    .await;
+    let backend = backend(vec![present(), Reply::new(200, "text/turtle", TURTLE)]).await;
     let (status, headers, body) = send(app(&backend), Method::HEAD, BASE, &[]).await;
     assert_eq!(status, StatusCode::SEE_OTHER);
     assert!(headers.contains_key(header::LOCATION));
     assert!(body.is_empty());
+    assert!(backend.state.requests.lock().unwrap().is_empty());
     let (status, headers, body) = send(
         app(&backend),
         Method::HEAD,

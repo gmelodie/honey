@@ -66,7 +66,7 @@ impl Config {
             base: format!("https://{host}/data/deployments/{deployment}"),
             endpoint,
             http: reqwest::Client::builder()
-                .timeout(Duration::from_secs(10))
+                .timeout(Duration::from_secs(60))
                 .redirect(reqwest::redirect::Policy::none())
                 .build()?,
         })
@@ -191,15 +191,11 @@ async fn resource(State(cfg): Shared, Path(params): Path<HashMap<String, String>
     let Some(iri) = cfg.resource(&params) else {
         return not_found().await;
     };
-    match cfg.exists(&iri).await {
-        Ok(true) => (
-            StatusCode::SEE_OTHER,
-            [(header::LOCATION, format!("{iri}/description"))],
-        )
-            .into_response(),
-        Ok(false) => not_found().await,
-        Err(response) => response,
-    }
+    (
+        StatusCode::SEE_OTHER,
+        [(header::LOCATION, format!("{iri}/description"))],
+    )
+        .into_response()
 }
 
 async fn description(
