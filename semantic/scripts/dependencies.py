@@ -185,7 +185,7 @@ def prepare_dependencies(cache, offline=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cache", type=Path, default=Path(__file__).with_name("cache"))
+    parser.add_argument("--cache", type=Path, default=Path(__file__).resolve().parents[1] / "cache")
     parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
     try:

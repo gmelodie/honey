@@ -46,7 +46,7 @@ Open a new terminal and confirm login on the new port before continuing.
 For a new installation, generate the two persistent UUIDs that identify the deployment and its SQL source:
 
 ```bash
-python3 semantic/identity.py --new
+python3 semantic/scripts/identity.py --new
 ```
 
 Create `.env` and copy the printed UUIDs into its semantic settings:
@@ -80,8 +80,8 @@ Get reCAPTCHA keys at [google.com/recaptcha/admin](https://www.google.com/recapt
 ```bash
 python3 -m venv semantic/.venv
 semantic/.venv/bin/python -m pip install -r semantic/requirements.txt
-semantic/.venv/bin/python semantic/dependencies.py
-semantic/.venv/bin/python semantic/dependencies.py --offline
+semantic/.venv/bin/python semantic/scripts/dependencies.py
+semantic/.venv/bin/python semantic/scripts/dependencies.py --offline
 
 cp semantic/ontop.properties.example semantic/ontop.properties
 nano semantic/ontop.properties

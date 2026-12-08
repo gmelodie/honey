@@ -120,7 +120,7 @@ def validate_configuration(mapping_path, facts_path, properties_path, target_hos
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    folder = Path(__file__).resolve().parent
+    folder = Path(__file__).resolve().parents[1]
     parser.add_argument("--mapping", type=Path, default=folder / "generated/runtime/mapping.ttl")
     parser.add_argument("--facts", type=Path, default=folder / "generated/runtime/facts.ttl")
     parser.add_argument("--properties", type=Path, default=folder / "ontop.properties")

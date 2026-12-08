@@ -18,7 +18,7 @@ from rdflib import BNode, Graph, RDF, URIRef
 from rdflib.namespace import OWL
 from rdflib.plugins.sparql.parser import parseQuery
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from check_config import CORE, EVIDENCE, INFRA, OBSERVABLE, RR, validate_configuration
 from configure import DEPLOYMENT_ID, HOST, SEMANTIC, SOURCE_NAMESPACE, write_fixture
 from dependencies import HONEYSTUFF, RELEASE, prepare_dependencies
@@ -33,7 +33,7 @@ class PublicationContract(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "output"
             result = subprocess.run(
-                [sys.executable, str(SEMANTIC / "identity.py"), "--render", "--host", HOST, "--output", str(output)],
+                [sys.executable, str(SEMANTIC / "scripts/identity.py"), "--render", "--host", HOST, "--output", str(output)],
                 env=environment, capture_output=True, text=True, check=False,
             )
             self.assertNotEqual(result.returncode, 0)
@@ -41,8 +41,8 @@ class PublicationContract(unittest.TestCase):
             self.assertFalse(output.exists())
 
     def test_rendering_preserves_templates_and_reuses_identities(self):
-        mapping = SEMANTIC / "mapping.ttl"
-        facts = SEMANTIC / "facts.ttl"
+        mapping = SEMANTIC / "mappings/mapping.ttl"
+        facts = SEMANTIC / "mappings/facts.ttl"
         original = (mapping.read_bytes(), facts.read_bytes())
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
@@ -64,21 +64,21 @@ class PublicationContract(unittest.TestCase):
             write_fixture(output)
             original = (output / "mapping.ttl").read_bytes()
             facts = Path(directory) / "facts.example"
-            facts.write_text((SEMANTIC / "facts.ttl").read_text() + "\n# __UNKNOWN_MARKER__\n")
+            facts.write_text((SEMANTIC / "mappings/facts.ttl").read_text() + "\n# __UNKNOWN_MARKER__\n")
             with self.assertRaisesRegex(ValueError, "Unfilled markers"):
-                render_templates(HOST, DEPLOYMENT_ID, SOURCE_NAMESPACE, SEMANTIC / "mapping.ttl", facts, output)
+                render_templates(HOST, DEPLOYMENT_ID, SOURCE_NAMESPACE, SEMANTIC / "mappings/mapping.ttl", facts, output)
             self.assertEqual(original, (output / "mapping.ttl").read_bytes())
 
     def test_renderer_rejects_invalid_inputs_and_template_overwrite(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "output"
-            mapping, facts = SEMANTIC / "mapping.ttl", SEMANTIC / "facts.ttl"
+            mapping, facts = SEMANTIC / "mappings/mapping.ttl", SEMANTIC / "mappings/facts.ttl"
             for host, deployment in [("honey.test/other", DEPLOYMENT_ID), (HOST, "invalid-uuid")]:
                 with self.assertRaises(ValueError):
                     render_templates(host, deployment, SOURCE_NAMESPACE, mapping, facts, output)
                 self.assertFalse(output.exists())
             with self.assertRaisesRegex(ValueError, "overwrite"):
-                render_templates(HOST, DEPLOYMENT_ID, SOURCE_NAMESPACE, mapping, facts, SEMANTIC)
+                render_templates(HOST, DEPLOYMENT_ID, SOURCE_NAMESPACE, mapping, facts, mapping.parent)
 
     def test_rfc9562_appendix_b2(self):
         self.assertEqual(uuid_v8(uuid.NAMESPACE_DNS, "www.example.com"), "5c146b14-3c52-8afd-938a-375d0df1fbf6")
@@ -107,7 +107,7 @@ class PublicationContract(unittest.TestCase):
             write_fixture(output)
             with self.assertRaisesRegex(ValueError, "Unfilled"):
                 validate_configuration(
-                    SEMANTIC / "mapping.ttl", output / "facts.ttl", output / "ontop.properties"
+                    SEMANTIC / "mappings/mapping.ttl", output / "facts.ttl", output / "ontop.properties"
                 )
 
     def test_infrastructure_identity_is_independent_of_sql_source_lifecycle(self):
@@ -115,7 +115,7 @@ class PublicationContract(unittest.TestCase):
             first, second = Path(directory) / "first", Path(directory) / "second"
             for output, namespace in [(first, SOURCE_NAMESPACE), (second, str(uuid.NAMESPACE_DNS))]:
                 render_templates(HOST, DEPLOYMENT_ID, namespace,
-                    SEMANTIC / "mapping.ttl", SEMANTIC / "facts.ttl", output)
+                    SEMANTIC / "mappings/mapping.ttl", SEMANTIC / "mappings/facts.ttl", output)
             a = Graph().parse(first / "facts.ttl")
             b = Graph().parse(second / "facts.ttl")
             deployment = next(a.subjects(RDF.type, INFRA.HoneypotDeployment))
@@ -148,7 +148,7 @@ class PublicationContract(unittest.TestCase):
                 validate_configuration(output / "mapping.ttl", facts, output / "ontop.properties")
 
     def test_internal_facets_are_blank_nodes_with_matching_term_maps(self):
-        mapping = Graph().parse(SEMANTIC / "mapping.ttl")
+        mapping = Graph().parse(SEMANTIC / "mappings/mapping.ttl")
         columns = set()
         for pair in mapping.subjects(RR.predicate, CORE.hasFacet):
             term_map = mapping.value(pair, RR.objectMap)
@@ -160,8 +160,8 @@ class PublicationContract(unittest.TestCase):
             self.assertTrue(subjects, column)
             self.assertTrue(all(mapping.value(subject, RR.termType) == RR.BlankNode for subject in subjects))
         self.assertEqual(len(columns), 6)
-        self.assertNotIn("/facets/", (SEMANTIC / "mapping.ttl").read_text())
-        self.assertNotRegex((SEMANTIC / "mapping.ttl").read_text(), r"_facet_(?:hash|uuid)\b")
+        self.assertNotIn("/facets/", (SEMANTIC / "mappings/mapping.ttl").read_text())
+        self.assertNotRegex((SEMANTIC / "mappings/mapping.ttl").read_text(), r"_facet_(?:hash|uuid)\b")
 
     def test_configuration_rejects_a_named_internal_software_facet(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -218,7 +218,7 @@ class PublicationContract(unittest.TestCase):
             self.assertEqual(instances, set(vectors["fact_instance_iris"]))
 
     def test_publication_inputs_do_not_use_the_retired_vocabulary(self):
-        paths = [SEMANTIC / name for name in ["mapping.ttl", "facts.ttl", "check_config.py", "dependencies.py"]]
+        paths = [SEMANTIC / name for name in ["mappings/mapping.ttl", "mappings/facts.ttl", "scripts/check_config.py", "scripts/dependencies.py"]]
         paths += sorted((SEMANTIC / "queries").glob("*.rq"))
         for path in paths:
             with self.subTest(path=path.name):
@@ -239,7 +239,7 @@ class PublishedOntologyContract(unittest.TestCase):
                 try:
                     prepare_dependencies(cache, offline=True)
                 except (OSError, ValueError) as exc:
-                    raise AssertionError(f"Prepare the release cache with semantic/dependencies.py before testing: {exc}") from exc
+                    raise AssertionError(f"Prepare the release cache with semantic/scripts/dependencies.py before testing: {exc}") from exc
         cls.ontology = Graph()
         manifest = json.loads((cache / "manifest.json").read_text())
         for item in manifest:
@@ -264,12 +264,12 @@ class PublishedOntologyContract(unittest.TestCase):
     def test_mapping_and_facts_reference_defined_application_terms(self):
         for name in ["mapping.ttl", "facts.ttl"]:
             with self.subTest(name=name):
-                graph = Graph().parse(SEMANTIC / name)
+                graph = Graph().parse(SEMANTIC / "mappings" / name)
                 self.assert_defined({str(value) for triple in graph for value in triple
                                      if isinstance(value, URIRef) and str(value).startswith(HONEYSTUFF)})
 
     def test_sql_vocabulary_constants_are_defined(self):
-        mapping = Graph().parse(SEMANTIC / "mapping.ttl")
+        mapping = Graph().parse(SEMANTIC / "mappings/mapping.ttl")
         terms = {term for query in mapping.objects(None, RR.sqlQuery)
                  for term in re.findall(r"https://w3id\.org/honeystuff/[^\s'\"<>]+", str(query))}
         self.assert_defined(terms)

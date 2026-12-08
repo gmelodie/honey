@@ -101,10 +101,10 @@ if __name__ == "__main__":
     actions.add_argument("--render", action="store_true", help="Fill the templates using existing persistent identities")
     parser.add_argument("--deployment", help="Existing deployment UUID; never rotated implicitly")
     parser.add_argument("--namespace", help="Existing source namespace UUID")
-    folder = Path(__file__).resolve().parent
+    folder = Path(__file__).resolve().parents[1]
     parser.add_argument("--host", help="Dashboard host; defaults to TARGET_HOST")
-    parser.add_argument("--mapping-template", type=Path, default=folder / "mapping.ttl")
-    parser.add_argument("--facts-template", type=Path, default=folder / "facts.ttl")
+    parser.add_argument("--mapping-template", type=Path, default=folder / "mappings/mapping.ttl")
+    parser.add_argument("--facts-template", type=Path, default=folder / "mappings/facts.ttl")
     parser.add_argument("--output", type=Path, default=folder / "generated/runtime")
     args = parser.parse_args()
     if args.new:

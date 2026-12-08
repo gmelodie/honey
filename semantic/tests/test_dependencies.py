@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 from rdflib import Graph
 from rdflib.namespace import OWL
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dependencies as deps
 
 

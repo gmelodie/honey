@@ -62,7 +62,7 @@ services:
     entrypoint: ["psql"]
     command: ["-h", "127.0.0.1", "-p", "${POSTGRES_PORT:-5432}", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_DB}", "-v", "db=${POSTGRES_DB}", "-f", "/role.sql"]
     volumes:
-      - ./semantic/database-role.sql:/role.sql:ro
+      - ./semantic/scripts/database-role.sql:/role.sql:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -78,8 +78,8 @@ services:
       SEMANTIC_DEPLOYMENT_ID: ${SEMANTIC_DEPLOYMENT_ID:?Set the persistent deployment UUID}
       SEMANTIC_SOURCE_NAMESPACE_UUID: ${SEMANTIC_SOURCE_NAMESPACE_UUID:?Set the persistent source UUID}
     volumes:
-      - ./semantic/mapping.ttl:/templates/mapping.ttl:ro
-      - ./semantic/facts.ttl:/templates/facts.ttl:ro
+      - ./semantic/mappings/mapping.ttl:/templates/mapping.ttl:ro
+      - ./semantic/mappings/facts.ttl:/templates/facts.ttl:ro
       - semantic-rendered:/generated
     restart: "no"
 

@@ -6,7 +6,7 @@ import sys
 
 
 SEMANTIC = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SEMANTIC))
+sys.path.insert(0, str(SEMANTIC / "scripts"))
 from identity import render_templates
 
 HOST = "honey.test"
@@ -17,7 +17,7 @@ SOURCE_NAMESPACE = "80cead13-5025-4ead-a92c-9665ff343342"
 def write_fixture(output):
     render_templates(
         HOST, DEPLOYMENT_ID, SOURCE_NAMESPACE,
-        SEMANTIC / "mapping.ttl", SEMANTIC / "facts.ttl", output,
+        SEMANTIC / "mappings/mapping.ttl", SEMANTIC / "mappings/facts.ttl", output,
     )
     shutil.copyfile(Path(__file__).with_name("ontop.properties"), output / "ontop.properties")
 

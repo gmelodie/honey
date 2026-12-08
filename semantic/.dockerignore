@@ -1,2 +1,4 @@
 *
-!identity.py
+!scripts/
+scripts/*
+!scripts/identity.py

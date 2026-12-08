@@ -16,7 +16,7 @@ from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_ope
 from rdflib import BNode, Graph, Namespace, URIRef
 from rdflib.compare import isomorphic
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from check_config import CORE, EVIDENCE
 from identity import uuid_v8
 

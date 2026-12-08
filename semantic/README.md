@@ -10,19 +10,19 @@ For an existing endpoint adopting the published vocabulary, use the [honeystuff 
 
 | File | Responsibility |
 |---|---|
-| mapping.ttl | Versioned R2RML template: logical SQL tables, canonical identity names, classes, and predicates. Only identity/publication markers are substituted. |
+| [mappings/mapping.ttl](mappings/mapping.ttl) | Versioned R2RML template: logical SQL tables, canonical identity names, classes, and predicates. Only identity/publication markers are substituted. |
 | mapping-coverage.md | Implemented table/term associations, interpretation limits, and the procedure for updating an existing endpoint. |
 | ontop.properties.example | Connection example. Copy to the ignored ontop.properties and fill it manually. |
-| facts.ttl | Versioned deployment/dataset/software/persona metadata template. Identity values are substituted at startup. |
+| [mappings/facts.ttl](mappings/facts.ttl) | Versioned deployment/dataset/software/persona metadata template. Identity values are substituted at startup. |
 | semantic-rendered volume | Final mapping.ttl and facts.ttl, mounted read-only by Ontop. |
 | cache/honeystuff.ttl | Cached entry point acquired from the published honeystuff 0.1.0 version IRI. |
 | cache/catalog.xml | Self-contained offline resolution of honeystuff and all transitive imports. |
 | cache/manifest.json | Acquisition provenance and checksums for every document in the import closure. |
-| dependencies.py | Explicit dependency acquisition/integrity check before deployment or an ontology update. |
-| identity.py | Explicit initial identity generation and deterministic marker substitution using existing configuration. |
-| check_config.py | Optional offline consistency checks of rendered files and the manual JDBC properties. |
+| [scripts/dependencies.py](scripts/dependencies.py) | Explicit dependency acquisition/integrity check before deployment or an ontology update. |
+| [scripts/identity.py](scripts/identity.py) | Explicit initial identity generation and deterministic marker substitution using existing configuration. |
+| [scripts/check_config.py](scripts/check_config.py) | Optional offline consistency checks of rendered files and the manual JDBC properties. |
 | ../src/semantic.rs | Resource validation, 303 redirects, RDF description requests and HTTP errors. |
-| database-role.sql | Explicit administrative provisioning of the reader role. |
+| [scripts/database-role.sql](scripts/database-role.sql) | Explicit administrative provisioning of the reader role. |
 
 The [honeystuff ontology](https://w3id.org/honeystuff/) is the source of class/property definitions and named authentication outcomes. Its four vocabulary namespaces are `https://w3id.org/honeystuff/infrastructure/`, `https://w3id.org/honeystuff/interaction/`, `https://w3id.org/honeystuff/evidence/`, and `https://w3id.org/honeystuff/enrichment/`. The mapping refers to those terms. The facts file contains only installation-specific assertions, including the known software components and presented persona; it does not repeat AuthenticationAccepted or AuthenticationRejected declarations.
 
@@ -36,13 +36,13 @@ Run these commands from the honey directory. Neither the stack nor its semantic 
 
     python3 -m venv semantic/.venv
     semantic/.venv/bin/python -m pip install -r semantic/requirements.txt
-    semantic/.venv/bin/python semantic/dependencies.py
-    semantic/.venv/bin/python semantic/dependencies.py --offline
+    semantic/.venv/bin/python semantic/scripts/dependencies.py
+    semantic/.venv/bin/python semantic/scripts/dependencies.py --offline
     cp semantic/ontop.properties.example semantic/ontop.properties
 
 Generate identities once for a genuinely new installation/source:
 
-    python3 semantic/identity.py --new
+    python3 semantic/scripts/identity.py --new
 
 Copy the printed SEMANTIC_DEPLOYMENT_ID and SEMANTIC_SOURCE_NAMESPACE_UUID values into the existing .env. Keep TARGET_HOST configured as the dashboard publication domain. Persist and back up these values; startup must reuse them, including after the generated volume is recreated. The additional hexadecimal namespace and dataset UUID printed by the helper are derived values for inspection, not extra settings to maintain.
 
@@ -50,7 +50,7 @@ Preserve the publication domain too: changing TARGET_HOST changes complete insta
 
 For an existing installation, retain its identities. The helper can print the corresponding namespace encoding and dataset UUID without rotating them:
 
-    python3 semantic/identity.py --deployment EXISTING_DEPLOYMENT_UUID --namespace EXISTING_SOURCE_NAMESPACE_UUID
+    python3 semantic/scripts/identity.py --deployment EXISTING_DEPLOYMENT_UUID --namespace EXISTING_SOURCE_NAMESPACE_UUID
 
 The renderer fills these markers in memory without modifying either template:
 
@@ -84,7 +84,7 @@ Normal startup writes the two final files to the semantic-rendered volume. For a
 
     mkdir -p semantic/generated/runtime
     docker compose run --rm --build -v ./semantic/generated/runtime:/generated semantic-render
-    semantic/.venv/bin/python semantic/check_config.py --target-host YOUR_DASHBOARD_HOST
+    semantic/.venv/bin/python semantic/scripts/check_config.py --target-host YOUR_DASHBOARD_HOST
 
 Alternatively, run identity.py --render with --host, --deployment, and --namespace explicitly; it writes to semantic/generated/runtime by default. The checker's defaults point to that local directory and the manually maintained semantic/ontop.properties. No database connection is needed for the check.
 
@@ -94,7 +94,7 @@ The checker verifies UUID syntax, source namespace agreement, deployment/dataset
 
 Prepare the full import closure explicitly:
 
-    semantic/.venv/bin/python semantic/dependencies.py
+    semantic/.venv/bin/python semantic/scripts/dependencies.py
 
 This starts at `https://w3id.org/honeystuff/0.1.0`, follows redirects and the complete `owl:imports` closure, and validates the honeystuff ontology and version identifiers. The release entry point must import all four versioned modules. UCO ontology/version identifiers are checked against their requested 1.5.0 IRIs. Acquisition requests Turtle explicitly and accepts GitHub Raw's `text/plain` Turtle responses; RDF/XML dependencies are also supported. HTML responses and invalid RDF fail preparation.
 
@@ -102,7 +102,7 @@ The utility retains the pinned UCO 1.5.0 and dated PROV-O dependencies, resolves
 
 To verify the existing cache without downloading anything:
 
-    semantic/.venv/bin/python semantic/dependencies.py --offline
+    semantic/.venv/bin/python semantic/scripts/dependencies.py --offline
 
 Offline verification makes no HTTP requests and changes no files. It checks every cached document and its ontology/version identifiers, then verifies that the manifest and catalog match the full import closure. Missing files, incompatible metadata and checksum mismatches fail clearly; damaged documents are never silently downloaded again.
 
@@ -235,11 +235,11 @@ The existing Nginx dashboard forwarding already covers /data/. No administrative
 
 ## Isolated tests
 
-For step-by-step commands and expected results you can inspect yourself, use the [manual verification tutorial](MANUAL-TEST.md). It includes direct SQL/SPARQL comparisons, RDF descriptions, error responses, an offline restart, and separate deployed capture/dashboard checks.
+The isolated fixture checks SQL/SPARQL comparisons, RDF descriptions, error responses, and an offline restart.
 
 Run from the parent project directory:
 
-    honey/semantic/.venv/bin/python honey/semantic/dependencies.py --offline
+    honey/semantic/.venv/bin/python honey/semantic/scripts/dependencies.py --offline
     honey/semantic/.venv/bin/python -m unittest discover -s honey/semantic/tests -p 'test_*.py' -v
     honey/semantic/.venv/bin/python honey/semantic/tests/configure.py
     docker compose -f honey/semantic/tests/compose.yml up -d --build --wait --wait-timeout 180

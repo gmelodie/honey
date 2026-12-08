@@ -15,7 +15,7 @@ umask 077
 mkdir -p "$HOME/honey-semantic-backups"
 upgrade_backup_dir=$(mktemp -d "$HOME/honey-semantic-backups/$(date -u +%Y%m%dT%H%M%SZ).XXXXXX")
 git rev-parse HEAD > "$upgrade_backup_dir/code-revision.txt"
-cp .env docker-compose.yml semantic/mapping.ttl semantic/facts.ttl "$upgrade_backup_dir/"
+cp .env docker-compose.yml semantic/mappings/mapping.ttl semantic/mappings/facts.ttl "$upgrade_backup_dir/"
 
 python3 - "$upgrade_backup_dir" <<'PY'
 import json
@@ -71,8 +71,8 @@ python3 -m venv semantic/.venv
 semantic/.venv/bin/python -m pip install -r semantic/requirements.txt
 mkdir -p semantic/generated
 prepared_cache_dir=$(mktemp -d "$PWD/semantic/generated/honeystuff-cache.XXXXXX")
-semantic/.venv/bin/python semantic/dependencies.py --cache "$prepared_cache_dir"
-semantic/.venv/bin/python semantic/dependencies.py --cache "$prepared_cache_dir" --offline
+semantic/.venv/bin/python semantic/scripts/dependencies.py --cache "$prepared_cache_dir"
+semantic/.venv/bin/python semantic/scripts/dependencies.py --cache "$prepared_cache_dir" --offline
 chmod 755 "$prepared_cache_dir"
 docker compose build semantic-render ontop
 ```
@@ -93,14 +93,14 @@ if [ -d semantic/cache ]; then
     mv semantic/cache "$upgrade_backup_dir/replaced-cache"
 fi
 mv "$prepared_cache_dir" semantic/cache
-semantic/.venv/bin/python semantic/dependencies.py --offline
+semantic/.venv/bin/python semantic/scripts/dependencies.py --offline
 semantic/.venv/bin/python -m unittest discover -s semantic/tests -p 'test_*.py' -v
 
 # Inspect a rendered copy before replacing the shared runtime files.
 mkdir -p semantic/generated/upgrade-runtime
 docker compose run --rm --no-deps \
     -v "$PWD/semantic/generated/upgrade-runtime:/generated" semantic-render
-semantic/.venv/bin/python semantic/check_config.py \
+semantic/.venv/bin/python semantic/scripts/check_config.py \
     --mapping semantic/generated/upgrade-runtime/mapping.ttl \
     --facts semantic/generated/upgrade-runtime/facts.ttl \
     --target-host YOUR_PUBLICATION_HOST

@@ -23,7 +23,7 @@ services:
       db:
         condition: service_healthy
     volumes:
-      - ../database-role.sql:/role.sql:ro
+      - ../scripts/database-role.sql:/role.sql:ro
     entrypoint: ["psql"]
     command: ["-h", "db", "-U", "fixture_admin", "-d", "semantic_test", "-v", "db=semantic_test", "-f", "/role.sql"]
   render:
@@ -35,8 +35,8 @@ services:
       SEMANTIC_DEPLOYMENT_ID: 5dc6ee46-12a8-421c-b901-1ae2d69aca1f
       SEMANTIC_SOURCE_NAMESPACE_UUID: 80cead13-5025-4ead-a92c-9665ff343342
     volumes:
-      - ../mapping.ttl:/templates/mapping.ttl:ro
-      - ../facts.ttl:/templates/facts.ttl:ro
+      - ../mappings/mapping.ttl:/templates/mapping.ttl:ro
+      - ../mappings/facts.ttl:/templates/facts.ttl:ro
       - rendered:/generated
   ontop:
     build:

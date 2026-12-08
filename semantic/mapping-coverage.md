@@ -1,6 +1,6 @@
 # Mapping coverage and interpretation
 
-[mapping.ttl](mapping.ttl) is the authoritative, manually maintained R2RML template. It contains 38 TriplesMaps and 11 SQL logical tables publishing eight of the ten existing source tables. Identity/publication markers are substituted at startup; semantic assertions remain manually authored in mapping.ttl and facts.ttl.
+[mapping.ttl](mappings/mapping.ttl) is the authoritative, manually maintained R2RML template. It contains 38 TriplesMaps and 11 SQL logical tables publishing eight of the ten existing source tables. Identity/publication markers are substituted at startup; semantic assertions remain manually authored in mapping.ttl and facts.ttl.
 
 The implementation uses honeystuff terms under `https://w3id.org/honeystuff/`. The vocabulary namespace migration preserves the modeling rules, producers, capture schema and instance identities; the provisional facet publication policy is documented separately. The renderer computes the additional installation-level UUIDs without generating RDF rules. The administrative reader script grants SELECT explicitly on the eight mapped tables and revokes the former sensors/campaign_events grants.
 
