@@ -94,9 +94,6 @@ The dependency script downloads the published honeystuff 0.1.0 release, UCO, PRO
 ### 5. Start the stack
 
 ```bash
-docker compose up -d --build cowrie
-docker compose --profile semantic-admin run --rm semantic-db-init
-docker compose up -d --build --wait ontop
 docker compose up -d --build
 ```
 

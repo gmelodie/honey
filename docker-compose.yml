@@ -51,9 +51,8 @@ services:
       - ./cowrie/var/log/cowrie:/cowrie/cowrie-git/var/log/cowrie
       - ./cowrie/var/lib/cowrie:/cowrie/cowrie-git/var/lib/cowrie
 
-  # Explicit administrative provisioning; never part of endpoint startup.
+  # Adds the semantic user as ready-only user into the database
   semantic-db-init:
-    profiles: [semantic-admin]
     image: postgres:17
     network_mode: host
     environment:
@@ -64,11 +63,13 @@ services:
     volumes:
       - ./semantic/scripts/database-role.sql:/role.sql:ro
     depends_on:
+      postgres-init:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
     restart: "no"
 
-  # Substitute identity markers only; templates and semantic rules remain versioned.
+  # Executes the scripts to update the semantic data's URLs with this deploy's UUID
   semantic-render:
     build:
       context: ./semantic
@@ -116,6 +117,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      semantic-db-init:
+        condition: service_completed_successfully
       semantic-render:
         condition: service_completed_successfully
     healthcheck:
@@ -230,6 +233,9 @@ services:
       - wordlists:/wordlists:ro
       - stats:/stats:ro
       - ./cowrie/var/log/cowrie:/cowrie-log:ro
+    depends_on:
+      ontop:
+        condition: service_healthy
 
   # Nginx: routes ports 80 and 443 by Host header
   nginx:
