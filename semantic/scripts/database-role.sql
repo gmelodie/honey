@@ -15,7 +15,7 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'honey_semantic')
 ALTER ROLE honey_semantic WITH LOGIN PASSWORD :'semantic_password'
     NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
 ALTER ROLE honey_semantic SET default_transaction_read_only = on;
-ALTER ROLE honey_semantic SET statement_timeout = '15s';
+ALTER ROLE honey_semantic SET statement_timeout = '60s';
 ALTER ROLE honey_semantic SET lock_timeout = '3s';
 GRANT CONNECT ON DATABASE :"db" TO honey_semantic;
 GRANT USAGE ON SCHEMA public TO honey_semantic;
